@@ -74,7 +74,7 @@ def query():
 
     i = 1
     for record in records :
-        Row = table.insert("" , i , text = i , values = (record[0] , record[1]))
+        Row = table.insert("" , i ,text = record [2] , values = (record[0] , record[1]))
         i += 1
 
 
