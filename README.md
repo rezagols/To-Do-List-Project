@@ -19,3 +19,7 @@ A simple To-Do List application built with Python, CustomTkinter and SQLite.
 ## Installation
 
 pip install customtkinter
+
+## Screenshot
+
+![To Do List App](screenshots/app.PNG)
