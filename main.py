@@ -2,10 +2,14 @@ from customtkinter import *
 import sqlite3
 import tkinter.ttk as ttk
 
+set_appearance_mode("dark")
+set_default_color_theme("blue")
+
 root = CTk()
 
 root.title("To Do List")
-root.geometry("550x650")
+root.geometry("900x650")
+root.minsize(800 , 600)
 
 
 #project_Database
@@ -156,9 +160,6 @@ def update_task():
     except sqlite3.Error as error:
         Error_label.configure(text=f"Database error: {error}")
 
-def exit_app():
-    root.destroy()
-
 def delete_record():
     selected_item = table.selection()
 
@@ -188,24 +189,76 @@ def delete_record():
 
 
 #Widgets
-task_label = CTkLabel(root , text = "Enter a Task :")
-task_entry = CTkEntry(root ,)
-task_label.grid(row = 0 , column = 0 ,padx = 10 , pady = 10 )
-task_entry.grid(row = 0 , column = 1 , padx =10 , pady = 10)
+header_frame = CTkFrame(root)
+header_frame.grid(row = 0,
+                column = 0,
+                padx = 20,
+                pady = (20 , 10),
+                sticky = "ew")
 
-date_label = CTkLabel(root , text = "Enter a Date :")
-date_entry = CTkEntry(root )
-date_label.grid(row = 1 , column = 0 , padx =10 , pady = 10 )
-date_entry.grid(row = 1 , column = 1 , padx =10 , pady = 10)
+title_label = CTkLabel(
+    header_frame,
+    text = "Task Manager",
+    font = ("Arial" , 26 , "bold")
+)
+title_label.grid(row = 0 , column = 0 , pady = (15 , 5))
 
-task_button = CTkButton(root , text = "Add Task" , command = submit)
-task_button.grid(row = 2 , column = 1 , columnspan = 1  , pady = 10)
+subtitle_label = CTkLabel(
+    header_frame,
+    text = "Organize your daily tasks",
+    font = ("Arial" , 13)
+)
+subtitle_label.grid(row = 1 , column = 0 , pady = (0 , 15))
 
-update_button = CTkButton(root , text = "Update Task" , command = update_task)
-update_button.grid(row = 2 , column = 2 , padx = 10 , pady = 10)
+#Task Form
+form_frame = CTkFrame(root)
+form_frame.grid(row = 1,
+                column = 0,
+                padx = 20,
+                pady = 10,
+                sticky = "ew")
 
-show_button = CTkButton(root ,text = "Show Tasks" , command = query )
-show_button.grid(row = 3 , column = 1 , columnspan = 1  , pady = 10)
+task_label = CTkLabel(form_frame , text = "Task Name")
+task_label.grid(row = 0 , column = 0 ,padx = 15 , pady = 20 )
+task_entry = CTkEntry(form_frame,
+                    width = 250,
+                    placeholder_text = "Enter your task..."
+                    )
+task_entry.grid(row = 0 , column = 1 , padx = 15 , pady = 20)
+
+date_label = CTkLabel(form_frame , text = "Date")
+date_label.grid(row = 0 , column = 2 , padx =15 , pady = 20 )
+date_entry = CTkEntry(form_frame,
+                    width = 180,
+                    placeholder_text = "YYYY-MM-DD"
+            )
+date_entry.grid(row = 0, column = 3, padx =15, pady = 20)
+
+#Action Buttons
+button_frame = CTkFrame(root , fg_color = "transparent")
+button_frame.grid(row = 2,
+                column = 0,
+                padx = 20,
+                pady = 10
+            )
+
+task_button = CTkButton(
+    button_frame,
+    text = "Add Task",
+    width = 150,
+    height = 38,
+    command = submit
+)
+task_button.grid(row = 0 , column = 0 , padx = 10)
+
+update_button = CTkButton(
+    button_frame,
+    text = "Update Task",
+    width = 150,
+    height = 38,
+    command = update_task
+)
+update_button.grid(row = 0 , column = 1 , padx = 10)
 
 table = ttk.Treeview(root, columns=("task", "date"))
 
@@ -222,10 +275,10 @@ table.bind("<<TreeviewSelect>>", select_task)
 delete_btn = CTkButton(root , text = "Remove Task" , command = delete_record)
 delete_btn.grid(row=6, column=1, columnspan=2, padx=10, pady=10)
 
-exit_button = CTkButton(root , text = "Exit" ,command = exit_app)
-exit_button.grid(row = 8 , column = 1 , columnspan = 1 , padx = 50 , pady = 10)
-
 Error_label = CTkLabel(root , text = "")
 Error_label.grid(row = 10 , column = 1 , pady = 5)
+
+#Load saved tasks when the application starts
+query()
 
 root.mainloop()
