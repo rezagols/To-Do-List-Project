@@ -5,7 +5,7 @@ import tkinter.ttk as ttk
 root = CTk()
 
 root.title("To Do List")
-root.geometry("350x550")
+root.geometry("450x550")
 
 
 #project_Database
@@ -13,101 +13,106 @@ database_connect = sqlite3.connect("task.database")
 database_cursor = database_connect.cursor()
 
 #Create_Tabel
-database_cursor.execute("""CREATE TABLE IF NOT EXISTS task_user(
-        task text ,
-        task_date text
-
-        )""")
+database_cursor.execute("""
+    CREATE TABLE IF NOT EXISTS task_user (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task TEXT NOT NULL,
+        task_date TEXT NOT NULL
+    )
+""")
 
 
 database_connect.commit()
 database_connect.close()
 
 #Project_functions
-
 def submit():
-    if task_entry.get().strip() == "" and date_entry.get().strip() == "":
-        Error_label.configure(text = "Fields are Empty!")
-        return
-    if task_entry.get().strip() == "" :
-        Error_label.configure(text = "Task field is Empty!")
-        return
-    if date_entry.get().strip() == "" :
-        Error_label.configure(text = "Date field is Empty!")
+    task = task_entry.get().strip()
+    task_date = date_entry.get().strip()
+
+    # Validate inputs
+    if not task and not task_date:
+        Error_label.configure(text="Fields are empty!")
         return
 
-    database_connect = sqlite3.connect("task.database")
-    database_cursor = database_connect.cursor()
-    database_connect.execute("INSERT INTO task_user VALUES (:task_entry , :date_entry)" ,
-                {
-                "task_entry" : task_entry.get(),
-                "date_entry" : date_entry.get()
-                })
+    if not task:
+        Error_label.configure(text="Task field is empty!")
+        return
 
-    database_connect.commit()
-    database_connect.close()
+    if not task_date:
+        Error_label.configure(text="Date field is empty!")
+        return
 
-    Error_label.configure(text = "")
+    try:
+        with sqlite3.connect("task.database") as database_connect:
+            database_connect.execute(
+                """
+                INSERT INTO task_user (task, task_date)
+                VALUES (?, ?)
+                """,
+                (task, task_date)
+            )
 
-    task_entry.delete(0 , "end")
-    date_entry.delete(0 , "end")
-    query()
+        Error_label.configure(text="")
+        task_entry.delete(0, "end")
+        date_entry.delete(0, "end")
 
+        query()
+
+    except sqlite3.Error as error:
+        Error_label.configure(text=f"Database error: {error}")
 
 def query():
     database_connect = sqlite3.connect("task.database")
     database_cursor = database_connect.cursor()
 
-    database_cursor.execute("SELECT * , oid FROM task_user")
+    database_cursor.execute(
+        "SELECT id, task, task_date FROM task_user ORDER BY id"
+    )
     records = database_cursor.fetchall()
-    
-    table = ttk.Treeview(root)
-    table.grid(row = 4 , column = 1 , columnspan = 2 , pady = 5 , padx = 3)
-    table ["columns"] = ("column 2" , "column 3")
-    table.column("#0" , width = 50 , minwidth = 50)
-    table.column("column 2" , width = 80 , minwidth = 80)
-    table.column("column 3" , width = 80 , minwidth = 80)
 
-    table.heading("#0" , text = "ID" , anchor = W)
-    table.heading("column 2" , text = "TASK" , anchor = W)
-    table.heading("column 3" , text = "DATE" , anchor = W)
-
-    i = 1
-    for record in records :
-        Row = table.insert("" , i ,text = record [2] , values = (record[0] , record[1]))
-        i += 1
-
-
-    database_connect.commit()
     database_connect.close()
 
-    
-    task_entry.delete(0 , "end")
-    date_entry.delete(0 , "end")
-    delete_label.grid(row = 5 , column = 0 , padx =10 , pady = 10)
-    delete_Entry.grid(row = 5 , column = 1 , padx =10 , pady = 10)
-    delete_btn.grid(row = 6 , column = 1 , padx =10 , pady = 10)
+    # Clear previous rows
+    for row in table.get_children():
+        table.delete(row)
+
+    # Insert updated records
+    for index , record in enumerate(records, start=1):
+        table.insert(
+            "",
+            "end",
+            iid = str(record[0]),
+            text = index,
+            values = (record[1], record[2])
+        )
 
 def exit_app():
     root.destroy()
 
 def delete_record():
-    database_connect = sqlite3.connect("task.database")
-    database_cursor = database_connect.cursor()
+    selected_item = table.selection()
 
+    if not selected_item:
+        Error_label.configure(text="Please select a task first.")
+        return
 
-    try :
-        database_cursor.execute("DELETE from task_user WHERE oid = " + delete_Entry.get())
-    except Exception :
-        Error_label = CTkLabel(root , text = "The ID you entered doesn't exist ")
-        Error_label.grid(row = 7 , column = 1)
+    task_id = selected_item[0]
 
+    try:
+        with sqlite3.connect("task.database") as database_connect:
+            cursor = database_connect.cursor()
 
-    database_connect.commit()
-    database_connect.close()
-    delete_Entry.delete(0 , "end")
-    query()
+            cursor.execute(
+                "DELETE FROM task_user WHERE id = ?",
+                (int(task_id),)
+            )
 
+        Error_label.configure(text="")
+        query()
+
+    except sqlite3.Error as error:
+        Error_label.configure(text=f"Database error: {error}")
 
 task_label = CTkLabel(root , text = "Enter a Task :")
 task_entry = CTkEntry(root ,)
@@ -119,17 +124,25 @@ date_entry = CTkEntry(root )
 date_label.grid(row = 1 , column = 0 , padx =10 , pady = 10 )
 date_entry.grid(row = 1 , column = 1 , padx =10 , pady = 10)
 
-
 task_button = CTkButton(root , text = "Add task" , command = submit)
 task_button.grid(row = 2 , column = 1 , columnspan = 1  , pady = 10)
 
 show_button = CTkButton(root ,text = "Show Tasks" , command = query )
 show_button.grid(row = 3 , column = 1 , columnspan = 1  , pady = 10)
 
+table = ttk.Treeview(root, columns=("task", "date"))
 
-delete_label = CTkLabel(root , text = "Enter task ID: ")
-delete_Entry = CTkEntry(root)
+table.column("#0", width=50, minwidth=50)
+table.column("task", width=130)
+table.column("date", width=130)
+
+table.heading("#0", text="ID")
+table.heading("task", text="TASK")
+table.heading("date", text="DATE")
+table.grid(row=4, column=1, columnspan=3, padx=10, pady=10)
+
 delete_btn = CTkButton(root , text = "Remove Task" , command = delete_record)
+delete_btn.grid(row=6, column=1, columnspan=2, padx=10, pady=10)
 
 exit_button = CTkButton(root , text = "Exit" ,command = exit_app)
 exit_button.grid(row = 8 , column = 1 , columnspan = 1 , padx = 50 , pady = 10)
