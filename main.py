@@ -8,8 +8,11 @@ set_default_color_theme("blue")
 root = CTk()
 
 root.title("To Do List")
-root.geometry("900x650")
-root.minsize(800 , 600)
+root.geometry("900x700")
+root.minsize(800 , 650)
+
+root.grid_columnconfigure(0, weight=1)
+root.grid_rowconfigure(3, weight=1)
 
 
 #project_Database
@@ -83,12 +86,15 @@ def query():
 
 # Insert updated records
     for index , record in enumerate(records, start=1):
+        row_tag = "oddrow" if index % 2 != 0 else "evenrow"
+        
         table.insert(
             "",
             "end",
             iid = str(record[0]),
             text = index,
-            values = (record[1], record[2])
+            values = (record[1], record[2]),
+            tags = (row_tag,)
         )
 
 def select_task(event):
@@ -218,6 +224,9 @@ form_frame.grid(row = 1,
                 pady = 10,
                 sticky = "ew")
 
+form_frame.grid_columnconfigure(1, weight=1)
+form_frame.grid_columnconfigure(3, weight=1)
+
 task_label = CTkLabel(form_frame , text = "Task Name")
 task_label.grid(row = 0 , column = 0 ,padx = 15 , pady = 20 )
 task_entry = CTkEntry(form_frame,
@@ -260,23 +269,104 @@ update_button = CTkButton(
 )
 update_button.grid(row = 0 , column = 1 , padx = 10)
 
-table = ttk.Treeview(root, columns=("task", "date"))
+#Task Tabel Section
+table_frame = CTkFrame(root)
+table_frame.grid(
+    row = 3,
+    column = 0,
+    padx = 20,
+    pady = 10,
+    sticky = "nsew"
+)
 
-table.column("#0", width=50, minwidth=50)
-table.column("task", width=130)
-table.column("date", width=130)
+#Treeview Style
+style = ttk.Style()
+style.theme_use("clam")
 
-table.heading("#0", text="ID")
-table.heading("task", text="TASK")
-table.heading("date", text="DATE")
-table.grid(row=4, column=1, columnspan=3, padx=10, pady=10)
-table.bind("<<TreeviewSelect>>", select_task)
+style.configure(
+    "Treeview",
+    background = "#172033",
+    foreground = "#E5E7EB",
+    fieldbackground = "#172033",
+    rowheight = 35,
+    font = ("Arial" , 12),
+    borderwidth = 0
+)
 
-delete_btn = CTkButton(root , text = "Remove Task" , command = delete_record)
-delete_btn.grid(row=6, column=1, columnspan=2, padx=10, pady=10)
+style.configure(
+    "Treeview.Heading",
+    background = "#0F2C76",
+    foreground = "white",
+    font = ("Arial" , 12 , "bold"),
+    relief = "flat"
+)
 
-Error_label = CTkLabel(root , text = "")
-Error_label.grid(row = 10 , column = 1 , pady = 5)
+style.map(
+    "Treeview",
+    background = [("selected" , "#1D4ED8")],
+    foreground = [("selected" , "white")]
+)
+
+style.map(
+    "Treeview.Heading",
+    background = [("active" , "#1D4ED8")]
+)
+
+table = ttk.Treeview(
+    table_frame,
+    columns = ("task" , "date"),
+    show = "headings"
+)
+table.heading("task" , text = "TASK")
+table.heading("date" , text = "DATE")
+
+table.column("task" , width = 450 , anchor = "center")
+table.column("date" , width = 250 , anchor = "center")
+
+# Table Row Colors
+table.tag_configure("oddrow", background="#172033")
+table.tag_configure("evenrow", background="#1E293B")
+
+table.grid(row = 0 , column = 0 , sticky = "nsew" , padx = 10,pady = 10)
+
+table.bind("<<TreeviewSelect>>" , select_task)
+
+# Table Scrollbar
+scrollbar = ttk.Scrollbar(
+    table_frame,
+    orient="vertical",
+    command=table.yview
+)
+
+table.configure(yscrollcommand=scrollbar.set)
+
+scrollbar.grid(
+    row=0,
+    column=1,
+    sticky="ns",
+    pady=10
+)
+
+table_frame.grid_rowconfigure(0 , weight = 1)
+table_frame.grid_columnconfigure(0 , weight = 1)
+
+#Delete Section
+delete_frame = CTkFrame(root , fg_color = "transparent")
+delete_frame.grid(row = 4 , column = 0 , padx = 20 , pady = 10 , sticky = "e")
+
+delete_btn = CTkButton(delete_frame,
+                    text = "Remove Task",
+                    width = 150,
+                    height = 38,
+                    fg_color = "#0F2C76",
+                    hover_color = "#0F2C76",
+                    command = delete_record
+                )
+delete_btn.grid(row = 0 , column = 0 , padx = 10)
+
+#Status Message
+Error_label = CTkLabel(root , text = "" , font = ("Arial" , 12))
+Error_label.grid(row = 5 , column = 0 , pady = (0 , 15))
 
 #Load saved tasks when the application starts
 query()
