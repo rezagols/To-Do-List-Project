@@ -14,7 +14,7 @@ root.geometry("900x700")
 root.minsize(800 , 650)
 
 root.grid_columnconfigure(0, weight=1)
-root.grid_rowconfigure(3, weight=1)
+root.grid_rowconfigure(4, weight=1)
 
 
 #project_Database
@@ -226,6 +226,47 @@ def clear_fields():
     table.selection_remove(table.selection())
     task_entry.focus()
 
+def search_tasks():
+    search_text = search_entry.get().strip()
+
+    if not search_text:
+        query()
+        return
+
+    try:
+        with sqlite3.connect("task.database") as database_connect :
+            cursor = database_connect.cursor()
+
+            cursor.execute(
+                """
+                SELECT id, task, task_date
+                FROM task_user
+                WHERE task LIKE ?
+                ORDER BY id
+                """,
+                (f"%{search_text}%",)
+            )
+            records = cursor.fetchall()
+
+        for row in table.get_children():
+            table.delete(row)
+
+        for index, record in enumerate(records , start = 1):
+            row_tag = "oddrow" if index % 2 != 0 else "evenrow"
+            table.insert(
+                "",
+                "end",
+                iid = str(record[0]),
+                values = (record[1] , record[2]),
+                tags = (row_tag,)
+            )
+    except sqlite3.Error as error:
+        show_error(f"Database error: {error}")
+
+def show_all_tasks():
+    search_entry.delete(0, "end")
+    query()
+
 #Widgets
 header_frame = CTkFrame(root)
 header_frame.grid(row = 0,
@@ -289,7 +330,7 @@ task_button = CTkButton(
     width = 150,
     height = 38,
     fg_color = "#1D4ED8",
-    hover_color = "#1D4ED8",
+    hover_color = "#133FB7",
     command = submit
 )
 task_button.grid(row = 0 , column = 0 , padx = 10)
@@ -300,7 +341,7 @@ update_button = CTkButton(
     width = 150,
     height = 38,
     fg_color = "#1D4ED8",
-    hover_color = "#1D4ED8",
+    hover_color = "#133FB7",
     command = update_task
 )
 update_button.grid(row = 0 , column = 1 , padx = 10)
@@ -311,7 +352,7 @@ clear_button = CTkButton(
     width = 150,
     height = 38,
     fg_color = "#1D4ED8",
-    hover_color = "#1D4ED8",
+    hover_color = "#133FB7",
     command = clear_fields
 )
 clear_button.grid(row = 0 , column = 2 , padx = 10)
@@ -322,15 +363,54 @@ delete_button = CTkButton(
     width = 150,
     height = 38,
     fg_color = "#1D4ED8",
-    hover_color = "#1D4ED8",
+    hover_color = "#133FB7",
     command = delete_record
 )
 delete_button.grid(row = 0 , column = 3 , padx = 10)
 
+# Search Section
+search_frame = CTkFrame(root, fg_color="transparent")
+search_frame.grid(
+    row = 3,
+    column = 0,
+    padx = 20,
+    pady = 10,
+    sticky = "ew"
+)
+
+search_entry = CTkEntry(
+    search_frame,
+    width = 350,
+    placeholder_text = "Search tasks..."
+)
+search_entry.grid(row=0, column=0, padx=10)
+
+search_button = CTkButton(
+    search_frame,
+    text = "Search",
+    width = 120,
+    height = 35,
+    fg_color="#1D4ED8",
+    hover_color="#1E40AF",
+    command = search_tasks
+)
+search_button.grid(row = 0, column = 1, padx = 10)
+
+show_all_button = CTkButton(
+    search_frame,
+    text = "Show All",
+    width = 120,
+    height = 35,
+    fg_color = "#1D4ED8",
+    hover_color = "#133FB7",
+    command = show_all_tasks
+)
+show_all_button.grid(row = 0, column = 2, padx = 10)
+
 #Task Tabel Section
 table_frame = CTkFrame(root)
 table_frame.grid(
-    row = 3,
+    row = 4,
     column = 0,
     padx = 20,
     pady = 10,
