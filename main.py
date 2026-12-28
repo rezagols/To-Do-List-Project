@@ -1,4 +1,6 @@
 from customtkinter import *
+from datetime import datetime
+from tkinter import messagebox
 import sqlite3
 import tkinter.ttk as ttk
 
@@ -33,23 +35,40 @@ database_connect.commit()
 database_connect.close()
 
 #Project_functions
+def show_success(message):
+    messagebox.showinfo("Success!" , message)
+
+def show_error(message):
+    messagebox.showerror("Error!" , message)
+
+def is_valid_date(date_text):
+    try:
+        parsed_date = datetime.strptime(date_text, "%Y-%m-%d")
+        return parsed_date.strftime("%Y-%m-%d") == date_text
+    except ValueError:
+        return False
+
 def submit():
     task = task_entry.get().strip()
     task_date = date_entry.get().strip()
 
     # Validate inputs
     if not task and not task_date:
-        Error_label.configure(text="Fields are empty!")
+        show_error("Please enter a task and date.")
         return
 
     if not task:
-        Error_label.configure(text="Task field is empty!")
+        show_error("Task field is empty!")
         return
 
     if not task_date:
-        Error_label.configure(text="Date field is empty!")
+        show_error("Date field is empty!")
         return
 
+    if not is_valid_date(task_date):
+        show_error("Invalid date! Use YYYY-MM-DD.")
+        return
+    
     try:
         with sqlite3.connect("task.database") as database_connect:
             database_connect.execute(
@@ -59,15 +78,13 @@ def submit():
                 """,
                 (task, task_date)
             )
-
-        Error_label.configure(text="")
-        task_entry.delete(0, "end")
-        date_entry.delete(0, "end")
-
+        task_entry.delete(0 , "end")
+        date_entry.delete(0 , "end")
         query()
-
+        show_success("Task added successfully!")
+        
     except sqlite3.Error as error:
-        Error_label.configure(text=f"Database error: {error}")
+        show_error(text=f"Database error: {error}")
 
 def query():
     database_connect = sqlite3.connect("task.database")
@@ -123,16 +140,15 @@ def select_task(event):
             date_entry.delete(0, "end")
             date_entry.insert(0, record[1])
 
-            Error_label.configure(text="")
 
     except sqlite3.Error as error:
-        Error_label.configure(text=f"Database error: {error}")
+        show_error(f"Database error: {error}")
 
 def update_task():
     selected_item = table.selection()
 
     if not selected_item:
-        Error_label.configure(text="Please select a task first.")
+        show_error("Please select a task first.")
         return
 
     task_id = selected_item[0]
@@ -141,11 +157,15 @@ def update_task():
     task_date = date_entry.get().strip()
 
     if not task:
-        Error_label.configure(text="Task field is empty!")
+        show_error("Task field is empty!")
         return
 
     if not task_date:
-        Error_label.configure(text="Date field is empty!")
+        show_error("Date field is empty!")
+        return
+
+    if not is_valid_date(task_date):
+        show_error("Invalid date! Use YYYY-MM-DD.")
         return
 
     try:
@@ -159,22 +179,29 @@ def update_task():
                 (task, task_date, int(task_id))
             )
 
-        Error_label.configure(text="Task updated successfully!")
-
         query()
+        show_success("Task updated successfully!")
 
     except sqlite3.Error as error:
-        Error_label.configure(text=f"Database error: {error}")
+        show_error(f"Database error: {error}")
 
 def delete_record():
     selected_item = table.selection()
 
     if not selected_item:
-        Error_label.configure(text="Please select a task first.")
+        show_error("Please select a task first.")
         return
 
+    confirm = messagebox.askyesno(
+    "Confirm Delete",
+    "Are you sure you want to delete this task?"
+)
+    if not confirm:
+        return
+    
     task_id = selected_item[0]
 
+    
     try:
         with sqlite3.connect("task.database") as database_connect:
             cursor = database_connect.cursor()
@@ -184,15 +211,20 @@ def delete_record():
                 (int(task_id),)
             )
 
-        Error_label.configure(text="")
         task_entry.delete(0, "end")
         date_entry.delete(0, "end")
         
         query()
+        show_success("Task deleted successfully!")
 
     except sqlite3.Error as error:
-        Error_label.configure(text=f"Database error: {error}")
+        show_error(f"Database error: {error}")
 
+def clear_fields():
+    task_entry.delete(0 , "end")
+    date_entry.delete(0 , "end")
+    table.selection_remove(table.selection())
+    task_entry.focus()
 
 #Widgets
 header_frame = CTkFrame(root)
@@ -256,6 +288,8 @@ task_button = CTkButton(
     text = "Add Task",
     width = 150,
     height = 38,
+    fg_color = "#1D4ED8",
+    hover_color = "#1D4ED8",
     command = submit
 )
 task_button.grid(row = 0 , column = 0 , padx = 10)
@@ -265,9 +299,22 @@ update_button = CTkButton(
     text = "Update Task",
     width = 150,
     height = 38,
+    fg_color = "#1D4ED8",
+    hover_color = "#1D4ED8",
     command = update_task
 )
 update_button.grid(row = 0 , column = 1 , padx = 10)
+
+clear_button = CTkButton(
+    button_frame,
+    text = "Clear Fields",
+    width = 150,
+    height = 38,
+    fg_color = "#1D4ED8",
+    hover_color = "#1D4ED8",
+    command = clear_fields
+)
+clear_button.grid(row = 0 , column = 2 , padx = 10)
 
 #Task Tabel Section
 table_frame = CTkFrame(root)
@@ -363,10 +410,6 @@ delete_btn = CTkButton(delete_frame,
                     command = delete_record
                 )
 delete_btn.grid(row = 0 , column = 0 , padx = 10)
-
-#Status Message
-Error_label = CTkLabel(root , text = "" , font = ("Arial" , 12))
-Error_label.grid(row = 5 , column = 0 , pady = (0 , 15))
 
 #Load saved tasks when the application starts
 query()
