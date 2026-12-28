@@ -316,6 +316,17 @@ clear_button = CTkButton(
 )
 clear_button.grid(row = 0 , column = 2 , padx = 10)
 
+delete_button = CTkButton(
+    button_frame,
+    text = "Remove Task",
+    width = 150,
+    height = 38,
+    fg_color = "#1D4ED8",
+    hover_color = "#1D4ED8",
+    command = delete_record
+)
+delete_button.grid(row = 0 , column = 3 , padx = 10)
+
 #Task Tabel Section
 table_frame = CTkFrame(root)
 table_frame.grid(
@@ -396,20 +407,6 @@ scrollbar.grid(
 
 table_frame.grid_rowconfigure(0 , weight = 1)
 table_frame.grid_columnconfigure(0 , weight = 1)
-
-#Delete Section
-delete_frame = CTkFrame(root , fg_color = "transparent")
-delete_frame.grid(row = 4 , column = 0 , padx = 20 , pady = 10 , sticky = "e")
-
-delete_btn = CTkButton(delete_frame,
-                    text = "Remove Task",
-                    width = 150,
-                    height = 38,
-                    fg_color = "#0F2C76",
-                    hover_color = "#0F2C76",
-                    command = delete_record
-                )
-delete_btn.grid(row = 0 , column = 0 , padx = 10)
 
 #Load saved tasks when the application starts
 query()
