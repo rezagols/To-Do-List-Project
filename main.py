@@ -385,6 +385,8 @@ search_entry = CTkEntry(
 )
 search_entry.grid(row=0, column=0, padx=10)
 
+search_entry.bind("<Return>" , lambda event : search_tasks())
+
 search_button = CTkButton(
     search_frame,
     text = "Search",
