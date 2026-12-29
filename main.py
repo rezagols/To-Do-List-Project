@@ -30,6 +30,17 @@ database_cursor.execute("""
     )
 """)
 
+# Add completed column if it does not exist
+database_cursor.execute("PRAGMA table_info(task_user)")
+columns = [column[1] for column in database_cursor.fetchall()]
+
+if "completed" not in columns:
+    database_cursor.execute(
+        """
+        ALTER TABLE task_user
+        ADD COLUMN completed INTEGER DEFAULT 0
+        """
+    )
 
 database_connect.commit()
 database_connect.close()
@@ -91,7 +102,11 @@ def query():
     database_cursor = database_connect.cursor()
 
     database_cursor.execute(
-        "SELECT id, task, task_date FROM task_user ORDER BY id"
+        """
+        SELECT id, task, task_date, completed
+        FROM task_user 
+        ORDER BY id
+        """
     )
     records = database_cursor.fetchall()
 
@@ -110,7 +125,8 @@ def query():
             "end",
             iid = str(record[0]),
             text = index,
-            values = (record[1], record[2]),
+            values = (record[1], record[2] , 
+                    "Completed" if record[3] == 1 else "Pending"),
             tags = (row_tag,)
         )
 
@@ -127,7 +143,7 @@ def select_task(event):
             cursor = database_connect.cursor()
 
             cursor.execute(
-                "SELECT task, task_date FROM task_user WHERE id = ?",
+                "SELECT task, task_date, completed FROM task_user WHERE id = ?",
                 (int(task_id),)
             )
 
@@ -140,6 +156,10 @@ def select_task(event):
             date_entry.delete(0, "end")
             date_entry.insert(0, record[1])
 
+        if record[2] == 1:
+            complete_button.configure(text="Mark as Pending")
+        else:
+            complete_button.configure(text="Mark as Completed")
 
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
@@ -185,6 +205,54 @@ def update_task():
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
 
+def toggle_task_status():
+    selected_item = table.selection()
+
+    if not selected_item:
+        show_error("Please select a task first.")
+        return
+
+    task_id = selected_item[0]
+
+    try:
+        with sqlite3.connect("task.database") as database_connect:
+            cursor = database_connect.cursor()
+
+            cursor.execute(
+                "SELECT completed FROM task_user WHERE id = ?",
+                (int(task_id),)
+            )
+
+            record = cursor.fetchone()
+
+            if record is None:
+                show_error("Task not found!")
+                return
+
+            new_status = 0 if record[0] == 1 else 1
+
+            cursor.execute(
+                """
+                UPDATE task_user
+                SET completed = ?
+                WHERE id = ?
+                """,
+                (new_status, int(task_id))
+            )
+
+        query()
+        table.selection_set(str(task_id))
+        table.focus(str(task_id))
+        table.see(str(task_id))
+
+        if new_status == 1:
+            show_success("Task marked as completed!")
+        else:
+            show_success("Task marked as pending!")
+
+    except sqlite3.Error as error:
+        show_error(f"Database error: {error}")
+
 def delete_record():
     selected_item = table.selection()
 
@@ -225,6 +293,7 @@ def clear_fields():
     date_entry.delete(0 , "end")
     table.selection_remove(table.selection())
     task_entry.focus()
+    complete_button.configure(text = "Mark as Completed")
 
 current_search = ""
 current_sort = "DESC"
@@ -243,7 +312,7 @@ def search_tasks():
 
             cursor.execute(
                 """
-                SELECT id, task, task_date
+                SELECT id, task, task_date, completed
                 FROM task_user
                 WHERE task LIKE ?
                 ORDER BY task_date
@@ -261,7 +330,10 @@ def search_tasks():
                 "",
                 "end",
                 iid = str(record[0]),
-                values = (record[1] , record[2]),
+                values = (record[1],
+                        record[2],
+                        "Completed" if record[3] == 1 else "Pending"
+                        ),
                 tags = (row_tag,)
             )
     except sqlite3.Error as error:
@@ -305,7 +377,7 @@ def sort_tasks(order):
             else:
                 cursor.execute(
                 """
-                SELECT id, task, task_date
+                SELECT id, task, task_date, completed
                 FROM task_user
                 ORDER BY task_date
                 """ + order
@@ -322,7 +394,10 @@ def sort_tasks(order):
                 "end",
                 iid = str(record[0]),
                 text = index,
-                values = (record[1] , record[2]),
+                values = (record[1],
+                        record[2],
+                        "Completed" if record[3] == 1 else "Pending"
+                        ),
                 tags = (tag,)
             )
     except sqlite3.Error as error:
@@ -479,6 +554,18 @@ sort_option = CTkOptionMenu(
 sort_option.grid(row = 0 , column = 3 , padx = 10)
 sort_option.set("Newest First")
 
+complete_button = CTkButton(
+    button_frame,
+    text = "Mark as Completed",
+    width = 160,
+    height = 38,
+    fg_color = "#1D4ED8",
+    hover_color = "#133FB7",
+    command = toggle_task_status
+)
+
+complete_button.grid(row=0, column=4, padx=10)
+
 #Task Tabel Section
 table_frame = CTkFrame(root)
 table_frame.grid(
@@ -524,14 +611,16 @@ style.map(
 
 table = ttk.Treeview(
     table_frame,
-    columns = ("task" , "date"),
+    columns = ("task" , "date" , "status"),
     show = "headings"
 )
 table.heading("task" , text = "TASK")
 table.heading("date" , text = "DATE")
+table.heading("status" , text = "STATUS")
 
 table.column("task" , width = 450 , anchor = "center")
 table.column("date" , width = 250 , anchor = "center")
+table.column("status" , width = 150 , anchor = "center")
 
 # Table Row Colors
 table.tag_configure("oddrow", background="#172033")
