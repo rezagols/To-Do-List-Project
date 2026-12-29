@@ -226,8 +226,12 @@ def clear_fields():
     table.selection_remove(table.selection())
     task_entry.focus()
 
+current_search = ""
+current_sort = "DESC"
 def search_tasks():
+    global current_search
     search_text = search_entry.get().strip()
+    current_search = search_text
 
     if not search_text:
         query()
@@ -242,8 +246,8 @@ def search_tasks():
                 SELECT id, task, task_date
                 FROM task_user
                 WHERE task LIKE ?
-                ORDER BY id
-                """,
+                ORDER BY task_date
+                """ + current_sort ,
                 (f"%{search_text}%",)
             )
             records = cursor.fetchall()
@@ -264,8 +268,65 @@ def search_tasks():
         show_error(f"Database error: {error}")
 
 def show_all_tasks():
+    global current_search
+    current_search = ""
     search_entry.delete(0, "end")
-    query()
+    sort_tasks(current_sort)
+
+def change_sort_order(choice):
+    global current_sort
+
+    if choice == "Oldest First":
+        current_sort = "ASC"
+    else:
+        current_sort = "DESC"
+
+    sort_tasks(current_sort)
+
+def sort_tasks(order):
+    
+    if order not in ("ASC", "DESC"):
+        return
+    
+    try:
+        with sqlite3.connect("task.database") as database_connect:
+            cursor = database_connect.cursor()
+
+            if current_search:
+                cursor.execute(
+                    """
+                    SELECT id, task, task_date
+                    FROM task_user
+                    WHERE task LIKE ?
+                    ORDER BY task_date
+                    """ + order,
+                    (f"%{current_search}%",)
+                )
+            else:
+                cursor.execute(
+                """
+                SELECT id, task, task_date
+                FROM task_user
+                ORDER BY task_date
+                """ + order
+                )
+            records = cursor.fetchall()
+
+        table.delete(*table.get_children())
+
+        for index , record in enumerate(records , start = 1):
+            tag = "oddrow" if index % 2 else "evenrow"
+
+            table.insert(
+                "",
+                "end",
+                iid = str(record[0]),
+                text = index,
+                values = (record[1] , record[2]),
+                tags = (tag,)
+            )
+    except sqlite3.Error as error:
+        show_error(str(error))
 
 #Widgets
 header_frame = CTkFrame(root)
@@ -408,6 +469,15 @@ show_all_button = CTkButton(
     command = show_all_tasks
 )
 show_all_button.grid(row = 0, column = 2, padx = 10)
+
+sort_option = CTkOptionMenu(
+    search_frame,
+    values = ["Oldest First" , "Newest First"],
+    fg_color = "#1D4ED8",
+    command = change_sort_order
+)
+sort_option.grid(row = 0 , column = 3 , padx = 10)
+sort_option.set("Newest First")
 
 #Task Tabel Section
 table_frame = CTkFrame(root)
