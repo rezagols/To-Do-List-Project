@@ -299,45 +299,8 @@ current_search = ""
 current_sort = "DESC"
 def search_tasks():
     global current_search
-    search_text = search_entry.get().strip()
-    current_search = search_text
-
-    if not search_text:
-        query()
-        return
-
-    try:
-        with sqlite3.connect("task.database") as database_connect :
-            cursor = database_connect.cursor()
-
-            cursor.execute(
-                """
-                SELECT id, task, task_date, completed
-                FROM task_user
-                WHERE task LIKE ?
-                ORDER BY task_date
-                """ + current_sort ,
-                (f"%{search_text}%",)
-            )
-            records = cursor.fetchall()
-
-        for row in table.get_children():
-            table.delete(row)
-
-        for index, record in enumerate(records , start = 1):
-            row_tag = "oddrow" if index % 2 != 0 else "evenrow"
-            table.insert(
-                "",
-                "end",
-                iid = str(record[0]),
-                values = (record[1],
-                        record[2],
-                        "Completed" if record[3] == 1 else "Pending"
-                        ),
-                tags = (row_tag,)
-            )
-    except sqlite3.Error as error:
-        show_error(f"Database error: {error}")
+    current_search = search_entry.get().strip()
+    sort_tasks(current_sort)
 
 def show_all_tasks():
     global current_search
@@ -364,44 +327,51 @@ def sort_tasks(order):
         with sqlite3.connect("task.database") as database_connect:
             cursor = database_connect.cursor()
 
-            if current_search:
-                cursor.execute(
-                    """
-                    SELECT id, task, task_date
-                    FROM task_user
-                    WHERE task LIKE ?
-                    ORDER BY task_date
-                    """ + order,
-                    (f"%{current_search}%",)
-                )
-            else:
-                cursor.execute(
-                """
+            sql = """
                 SELECT id, task, task_date, completed
                 FROM task_user
-                ORDER BY task_date
-                """ + order
-                )
+                WHERE task LIKE ?
+            """
+
+            parameters = [f"%{current_search}%"]
+            
+            if current_status == "Pending":
+                sql += " AND completed = 0"
+
+            elif current_status == "Completed":
+                sql += " AND completed = 1"
+
+            sql += f" ORDER BY task_date {order}"
+
+            cursor.execute(sql, parameters)
             records = cursor.fetchall()
 
         table.delete(*table.get_children())
 
-        for index , record in enumerate(records , start = 1):
+        for index, record in enumerate(records, start=1):
             tag = "oddrow" if index % 2 else "evenrow"
 
             table.insert(
                 "",
                 "end",
-                iid = str(record[0]),
-                text = index,
-                values = (record[1],
-                        record[2],
-                        "Completed" if record[3] == 1 else "Pending"
-                        ),
-                tags = (tag,)
+                iid=str(record[0]),
+                text=index,
+                values=(
+                    record[1],
+                    record[2],
+                    "Completed" if record[3] == 1 else "Pending"
+                ),
+                tags=(tag,)
             )
+
     except sqlite3.Error as error:
-        show_error(str(error))
+        show_error(f"Database error: {error}")
+
+current_status = "All"
+def change_status_filter(choice):
+    global current_status
+    current_status = choice
+    sort_tasks(current_sort)
 
 #Widgets
 header_frame = CTkFrame(root)
@@ -553,6 +523,15 @@ sort_option = CTkOptionMenu(
 )
 sort_option.grid(row = 0 , column = 3 , padx = 10)
 sort_option.set("Newest First")
+
+status_option = CTkOptionMenu(
+    search_frame,
+    values = ["All" , "Pending" , "Completed"],
+    fg_color = "#1D4ED8",
+    command = change_status_filter
+)
+status_option.grid(row = 0 , column = 4 , padx = 10)
+status_option.set("All")
 
 complete_button = CTkButton(
     button_frame,
