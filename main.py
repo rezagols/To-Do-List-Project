@@ -10,8 +10,8 @@ set_default_color_theme("blue")
 root = CTk()
 
 root.title("To Do List")
-root.geometry("900x700")
-root.minsize(800 , 650)
+root.geometry("1000x950")
+root.minsize(900 , 850)
 
 root.grid_columnconfigure(0, weight=1)
 root.grid_rowconfigure(4, weight=1)
@@ -42,6 +42,18 @@ if "completed" not in columns:
         """
     )
 
+# Add priority column if it does not exist
+database_cursor.execute("PRAGMA table_info(task_user)")
+columns = [column[1] for column in database_cursor.fetchall()]
+
+if "priority" not in columns:
+    database_cursor.execute(
+        """
+        ALTER TABLE task_user
+        ADD COLUMN priority TEXT DEFAULT 'Medium'
+        """
+    )
+
 database_connect.commit()
 database_connect.close()
 
@@ -60,77 +72,75 @@ def is_valid_date(date_text):
         return False
 
 def submit():
-    task = task_entry.get().strip()
+    task_name = task_entry.get().strip()
     task_date = date_entry.get().strip()
+    priority = priority_option.get()
 
     # Validate inputs
-    if not task and not task_date:
-        show_error("Please enter a task and date.")
-        return
-
-    if not task:
-        show_error("Task field is empty!")
-        return
-
-    if not task_date:
-        show_error("Date field is empty!")
+    if not task_name or not task_date:
+        show_error("Please fill in all fields.")
         return
 
     if not is_valid_date(task_date):
-        show_error("Invalid date! Use YYYY-MM-DD.")
+        show_error("Invalid date! Use YYYY-MM-DD format.")
         return
     
     try:
         with sqlite3.connect("task.database") as database_connect:
             database_connect.execute(
                 """
-                INSERT INTO task_user (task, task_date)
-                VALUES (?, ?)
+                INSERT INTO task_user (task, task_date, priority)
+                VALUES (?, ?, ?)
                 """,
-                (task, task_date)
+                (task_name, task_date, priority)
             )
-        task_entry.delete(0 , "end")
-        date_entry.delete(0 , "end")
-        query()
+
+        clear_fields()
+        priority_option.set("Medium")
+        sort_tasks(current_sort)
         show_success("Task added successfully!")
         
     except sqlite3.Error as error:
-        show_error(text=f"Database error: {error}")
+        show_error(f"Database error: {error}")
 
 def query():
-    database_connect = sqlite3.connect("task.database")
-    database_cursor = database_connect.cursor()
+    try:
+        with sqlite3.connect("task.database") as database_connect:
+            cursor = database_connect.cursor()
 
-    database_cursor.execute(
-        """
-        SELECT id, task, task_date, completed
-        FROM task_user 
-        ORDER BY id
-        """
-    )
-    records = database_cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT id, task, task_date, completed, priority
+                FROM task_user
+                ORDER BY id
+                """
+            )
 
-    database_connect.close()
+            records = cursor.fetchall()
 
-# Clear previous rows
-    for row in table.get_children():
-        table.delete(row)
+        table.delete(*table.get_children())
 
-# Insert updated records
-    for index , record in enumerate(records, start=1):
-        row_tag = "oddrow" if index % 2 != 0 else "evenrow"
-        
-        table.insert(
-            "",
-            "end",
-            iid = str(record[0]),
-            text = index,
-            values = (record[1], record[2] , 
-                    "Completed" if record[3] == 1 else "Pending"),
-            tags = (row_tag,)
-        )
+        for index, record in enumerate(records, start=1):
+            row_tag = "oddrow" if index % 2 != 0 else "evenrow"
 
-def select_task(event):
+            table.insert(
+                "",
+                "end",
+                iid=str(record[0]),
+                text=index,
+                values=(
+                    record[1],
+                    record[2],
+                    "Completed" if record[3] == 1 else "Pending",
+                    record[4]
+                ),
+                tags=(row_tag,)
+            )
+
+    except sqlite3.Error as error:
+        show_error(f"Database error: {error}")
+
+def select_task(event = None):
     selected_item = table.selection()
 
     if not selected_item:
@@ -143,7 +153,11 @@ def select_task(event):
             cursor = database_connect.cursor()
 
             cursor.execute(
-                "SELECT task, task_date, completed FROM task_user WHERE id = ?",
+                """
+                SELECT task, task_date, completed, priority
+                FROM task_user
+                WHERE id = ?
+                """,
                 (int(task_id),)
             )
 
@@ -156,10 +170,12 @@ def select_task(event):
             date_entry.delete(0, "end")
             date_entry.insert(0, record[1])
 
-        if record[2] == 1:
-            complete_button.configure(text="Mark as Pending")
-        else:
-            complete_button.configure(text="Mark as Completed")
+            priority_option.set(record[3])
+
+            if record[2] == 1:
+                complete_button.configure(text = "Mark as Pending")
+            else:
+                complete_button.configure(text = "Mark as Completed")
 
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
@@ -172,34 +188,31 @@ def update_task():
         return
 
     task_id = selected_item[0]
-
-    task = task_entry.get().strip()
+    task_name = task_entry.get().strip()
     task_date = date_entry.get().strip()
+    priority = priority_option.get()
 
-    if not task:
-        show_error("Task field is empty!")
-        return
-
-    if not task_date:
-        show_error("Date field is empty!")
+    if not task_name or not task_date:
+        show_error("Please fill in all fields.")
         return
 
     if not is_valid_date(task_date):
-        show_error("Invalid date! Use YYYY-MM-DD.")
+        show_error("Invalid date! Use YYYY-MM-DD format.")
         return
 
     try:
         with sqlite3.connect("task.database") as database_connect:
-            database_connect.execute(
+            cursor = database_connect.cursor()
+            cursor.execute(
                 """
                 UPDATE task_user
-                SET task = ?, task_date = ?
+                SET task = ?, task_date = ?, priority = ?
                 WHERE id = ?
                 """,
-                (task, task_date, int(task_id))
+                (task_name, task_date, priority, int(task_id))
             )
 
-        query()
+        sort_tasks(current_sort)
         show_success("Task updated successfully!")
 
     except sqlite3.Error as error:
@@ -294,6 +307,7 @@ def clear_fields():
     table.selection_remove(table.selection())
     task_entry.focus()
     complete_button.configure(text = "Mark as Completed")
+    priority_option.set("Medium")
 
 current_search = ""
 current_sort = "DESC"
@@ -311,37 +325,64 @@ def show_all_tasks():
 def change_sort_order(choice):
     global current_sort
 
-    if choice == "Oldest First":
-        current_sort = "ASC"
-    else:
+    if choice == "Newest First":
         current_sort = "DESC"
+
+    elif choice == "Oldest First":
+        current_sort = "ASC"
+
+    elif choice == "High Priority First":
+        current_sort = "HIGH"
+
+    elif choice == "Low Priority First":
+        current_sort = "LOW"
 
     sort_tasks(current_sort)
 
 def sort_tasks(order):
-    
-    if order not in ("ASC", "DESC"):
+    order_options = {
+        "ASC": "task_date ASC",
+        "DESC": "task_date DESC",
+        "HIGH": """
+            CASE priority
+                WHEN 'High' THEN 1
+                WHEN 'Medium' THEN 2
+                WHEN 'Low' THEN 3
+            END ASC,
+            task_date DESC
+        """,
+        "LOW": """
+            CASE priority
+                WHEN 'Low' THEN 1
+                WHEN 'Medium' THEN 2
+                WHEN 'High' THEN 3
+            END ASC,
+            task_date DESC
+        """
+    }
+
+    if order not in order_options:
         return
-    
+
     try:
         with sqlite3.connect("task.database") as database_connect:
             cursor = database_connect.cursor()
 
-            sql = """
-                SELECT id, task, task_date, completed
+            sql = f"""
+                SELECT id, task, task_date, completed, priority
                 FROM task_user
                 WHERE task LIKE ?
             """
 
             parameters = [f"%{current_search}%"]
-            
+
             if current_status == "Pending":
                 sql += " AND completed = 0"
 
             elif current_status == "Completed":
                 sql += " AND completed = 1"
 
-            sql += f" ORDER BY task_date {order}"
+            sql += f" ORDER BY {order_options[order]}"
 
             cursor.execute(sql, parameters)
             records = cursor.fetchall()
@@ -359,7 +400,8 @@ def sort_tasks(order):
                 values=(
                     record[1],
                     record[2],
-                    "Completed" if record[3] == 1 else "Pending"
+                    "Completed" if record[3] == 1 else "Pending",
+                    record[4]
                 ),
                 tags=(tag,)
             )
@@ -421,6 +463,20 @@ date_entry = CTkEntry(form_frame,
                     placeholder_text = "YYYY-MM-DD"
             )
 date_entry.grid(row = 0, column = 3, padx =15, pady = 20)
+
+priority_label = CTkLabel(
+    form_frame,
+    text="Priority"
+)
+priority_label.grid(row=0, column=4, padx=10, pady=15)
+priority_option = CTkOptionMenu(
+    form_frame,
+    values=["High", "Medium", "Low"],
+    width=150,
+    fg_color="#1D4ED8"
+)
+priority_option.grid(row=0, column=5, padx=10, pady=15)
+priority_option.set("Medium")
 
 #Action Buttons
 button_frame = CTkFrame(root , fg_color = "transparent")
@@ -517,7 +573,11 @@ show_all_button.grid(row = 0, column = 2, padx = 10)
 
 sort_option = CTkOptionMenu(
     search_frame,
-    values = ["Oldest First" , "Newest First"],
+    values = ["Oldest First",
+            "Newest First",
+            "High Priority First",
+            "Low Priority First"
+            ],
     fg_color = "#1D4ED8",
     command = change_sort_order
 )
@@ -590,16 +650,18 @@ style.map(
 
 table = ttk.Treeview(
     table_frame,
-    columns = ("task" , "date" , "status"),
+    columns = ("task" , "date" , "status" , "priority"),
     show = "headings"
 )
 table.heading("task" , text = "TASK")
 table.heading("date" , text = "DATE")
 table.heading("status" , text = "STATUS")
+table.heading("priority" , text = "PRIORITY")
 
-table.column("task" , width = 450 , anchor = "center")
-table.column("date" , width = 250 , anchor = "center")
+table.column("task" , width = 350 , anchor = "center")
+table.column("date" , width = 200 , anchor = "center")
 table.column("status" , width = 150 , anchor = "center")
+table.column("priority" , width = 150 , anchor = "center")
 
 # Table Row Colors
 table.tag_configure("oddrow", background="#172033")
