@@ -183,7 +183,6 @@ def select_task(event = None):
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
 
-
 def update_task():
     selected_item = table.selection()
 
@@ -365,18 +364,18 @@ def sort_tasks(order):
                 WHEN 'High' THEN 1
                 WHEN 'Medium' THEN 2
                 WHEN 'Low' THEN 3
-                ELSE 4
-            END ASC,
-            task_date DESC
+                END,
+                task_date DESC,
+                id DESC
         """,
         "LOW": """
             CASE priority
                 WHEN 'Low' THEN 1
                 WHEN 'Medium' THEN 2
                 WHEN 'High' THEN 3
-                ELSE 4
-            END ASC,
-            task_date DESC
+                END,
+                task_date DESC,
+                id DESC
         """
     }
 
