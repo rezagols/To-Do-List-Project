@@ -76,6 +76,10 @@ def submit():
     task_date = date_entry.get().strip()
     priority = priority_option.get()
 
+    if priority not in ["High", "Medium", "Low"]:
+        show_error("Invalid priority selected.")
+        return
+
     # Validate inputs
     if not task_name or not task_date:
         show_error("Please fill in all fields.")
@@ -220,6 +224,10 @@ def select_task(event = None):
 def update_task():
     selected_item = table.selection()
 
+    if priority not in ["High", "Medium", "Low"]:
+        show_error("Invalid priority selected.")
+        return
+    
     if not selected_item:
         show_error("Please select a task first.")
         return
@@ -290,10 +298,12 @@ def toggle_task_status():
                 (new_status, int(task_id))
             )
 
-        query()
-        table.selection_set(str(task_id))
-        table.focus(str(task_id))
-        table.see(str(task_id))
+        sort_tasks(current_sort)
+
+        if table.exists(str(task_id)):
+            table.selection_set(str(task_id))
+            table.focus(str(task_id))
+            table.see(str(task_id))
 
         if new_status == 1:
             show_success("Task marked as completed!")
@@ -329,10 +339,9 @@ def delete_record():
                 (int(task_id),)
             )
 
-        task_entry.delete(0, "end")
-        date_entry.delete(0, "end")
-        
-        query()
+        clear_fields()
+        sort_tasks(current_sort)
+
         show_success("Task deleted successfully!")
 
     except sqlite3.Error as error:
@@ -385,6 +394,7 @@ def sort_tasks(order):
                 WHEN 'High' THEN 1
                 WHEN 'Medium' THEN 2
                 WHEN 'Low' THEN 3
+                ELSE 4
             END ASC,
             task_date DESC
         """,
@@ -393,6 +403,7 @@ def sort_tasks(order):
                 WHEN 'Low' THEN 1
                 WHEN 'Medium' THEN 2
                 WHEN 'High' THEN 3
+                ELSE 4
             END ASC,
             task_date DESC
         """
@@ -653,85 +664,88 @@ stats_frame.grid(
     sticky="ew"
 )
 
-stats_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+stats_frame.grid_columnconfigure(
+    (0, 1, 2, 3),
+    weight = 1,
+    uniform = "stats")
 
 # Total Tasks Card
-total_card = CTkFrame(stats_frame, fg_color="#172033")
-total_card.grid(row=0, column=0, padx=8, sticky="ew")
+total_card = CTkFrame(stats_frame, fg_color = "#172033" , height=100)
+total_card.grid(row = 0, column = 0, padx = 5, sticky = "ew")
 
 CTkLabel(
     total_card,
-    text="TOTAL TASKS",
-    font=("Arial", 12, "bold"),
-    text_color="#94A3B8"
-).pack(pady=(12, 5))
+    text = "TOTAL TASKS",
+    font = ("Arial", 12, "bold"),
+    text_color = "#94A3B8"
+).pack(pady = (12, 5))
 
 total_count_label = CTkLabel(
     total_card,
-    text="0",
-    font=("Arial", 26, "bold"),
-    text_color="#60A5FA"
+    text = "0",
+    font = ("Arial", 26, "bold"),
+    text_color = "#60A5FA"
 )
-total_count_label.pack(pady=(0, 12))
+total_count_label.pack(pady = (0, 12))
 
 
 # Pending Tasks Card
-pending_card = CTkFrame(stats_frame, fg_color="#172033")
-pending_card.grid(row=0, column=1, padx=8, sticky="ew")
+pending_card = CTkFrame(stats_frame, fg_color = "#172033" , height=100)
+pending_card.grid(row = 0, column = 1, padx = 5, sticky = "ew")
 
 CTkLabel(
     pending_card,
-    text="PENDING TASKS",
-    font=("Arial", 12, "bold"),
-    text_color="#94A3B8"
-).pack(pady=(12, 5))
+    text = "PENDING TASKS",
+    font = ("Arial", 12, "bold"),
+    text_color = "#94A3B8"
+).pack(pady = (12, 5))
 
 pending_count_label = CTkLabel(
     pending_card,
-    text="0",
-    font=("Arial", 26, "bold"),
-    text_color="#60A5FA"
+    text = "0",
+    font = ("Arial", 26, "bold"),
+    text_color = "#60A5FA"
 )
-pending_count_label.pack(pady=(0, 12))
+pending_count_label.pack(pady = (0, 12))
 
 
 # Completed Tasks Card
-completed_card = CTkFrame(stats_frame, fg_color="#172033")
-completed_card.grid(row=0, column=2, padx=8, sticky="ew")
+completed_card = CTkFrame(stats_frame, fg_color="#172033" , height=100)
+completed_card.grid(row = 0, column = 2, padx = 5, sticky = "ew")
 
 CTkLabel(
     completed_card,
-    text="COMPLETED TASKS",
-    font=("Arial", 12, "bold"),
-    text_color="#94A3B8"
-).pack(pady=(12, 5))
+    text = "COMPLETED TASKS",
+    font = ("Arial", 12, "bold"),
+    text_color = "#94A3B8"
+).pack(pady = (12, 5))
 
 completed_count_label = CTkLabel(
     completed_card,
-    text="0",
-    font=("Arial", 26, "bold"),
-    text_color="#60A5FA"
+    text = "0",
+    font = ("Arial", 26, "bold"),
+    text_color = "#60A5FA"
 )
-completed_count_label.pack(pady=(0, 12))
+completed_count_label.pack(pady = (0, 12))
 
 # Overdue Tasks Card
-overdue_card = CTkFrame(stats_frame, fg_color="#172033")
-overdue_card.grid(row=0, column=3, padx=8, sticky="ew")
+overdue_card = CTkFrame(stats_frame, fg_color = "#172033" , height=100)
+overdue_card.grid(row = 0, column = 3, padx = 5, sticky = "ew")
 
 CTkLabel(
     overdue_card,
-    text="OVERDUE TASKS",
-    font=("Arial", 12, "bold"),
-    text_color="#94A3B8"
-).pack(pady=(12, 5))
+    text = "OVERDUE TASKS",
+    font = ("Arial", 12, "bold"),
+    text_color = "#94A3B8"
+).pack(pady = (12, 5))
 
 overdue_count_label = CTkLabel(
     overdue_card,
-    text="0",
-    font=("Arial", 26, "bold"),
-    text_color="#60A5FA"
+    text = "0",
+    font = ("Arial", 26, "bold"),
+    text_color = "#60A5FA"
 )
-overdue_count_label.pack(pady=(0, 12))
+overdue_count_label.pack(pady = (0, 12))
 
 #Task Tabel Section
 table_frame = CTkFrame(root)
@@ -752,7 +766,7 @@ style.configure(
     background = "#172033",
     foreground = "#E5E7EB",
     fieldbackground = "#172033",
-    rowheight = 35,
+    rowheight = 40,
     font = ("Arial" , 12),
     borderwidth = 0
 )
@@ -786,7 +800,7 @@ table.heading("date" , text = "DATE")
 table.heading("status" , text = "STATUS")
 table.heading("priority" , text = "PRIORITY")
 
-table.column("task" , width = 350 , anchor = "center")
+table.column("task" , width = 400 , anchor = "center")
 table.column("date" , width = 200 , anchor = "center")
 table.column("status" , width = 150 , anchor = "center")
 table.column("priority" , width = 150 , anchor = "center")
@@ -819,6 +833,6 @@ table_frame.grid_rowconfigure(0 , weight = 1)
 table_frame.grid_columnconfigure(0 , weight = 1)
 
 #Load saved tasks when the application starts
-query()
+sort_tasks(current_sort)
 
 root.mainloop()
