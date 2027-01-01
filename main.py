@@ -14,7 +14,7 @@ root.geometry("1000x950")
 root.minsize(900 , 850)
 
 root.grid_columnconfigure(0, weight=1)
-root.grid_rowconfigure(4, weight=1)
+root.grid_rowconfigure(5, weight=1)
 
 
 #project_Database
@@ -103,6 +103,42 @@ def submit():
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
 
+def update_task_stats():
+    try:
+        today = datetime.now().strftime("%Y-%m-%d")
+
+        with sqlite3.connect("task.database") as database_connect:
+            cursor = database_connect.cursor()
+
+            cursor.execute("""
+                SELECT
+                    COUNT(*),
+                    COALESCE(SUM(
+                        CASE WHEN completed = 0 THEN 1 ELSE 0 END
+                    ), 0),
+                    COALESCE(SUM(
+                        CASE WHEN completed = 1 THEN 1 ELSE 0 END
+                    ), 0),
+                    COALESCE(SUM(
+                        CASE
+                            WHEN completed = 0
+                            AND task_date < ? THEN 1
+                            ELSE 0
+                        END
+                    ), 0)
+                FROM task_user
+            """, (today,))
+
+            total, pending, completed, overdue = cursor.fetchone()
+
+        total_count_label.configure(text=str(total))
+        pending_count_label.configure(text=str(pending))
+        completed_count_label.configure(text=str(completed))
+        overdue_count_label.configure(text=str(overdue))
+
+    except sqlite3.Error as error:
+        show_error(f"Database error: {error}")
+
 def query():
     try:
         with sqlite3.connect("task.database") as database_connect:
@@ -136,6 +172,7 @@ def query():
                 ),
                 tags=(row_tag,)
             )
+        update_task_stats()
 
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
@@ -389,7 +426,7 @@ def sort_tasks(order):
 
         table.delete(*table.get_children())
 
-        for index, record in enumerate(records, start=1):
+        for index, record in enumerate(records, start = 1):
             tag = "oddrow" if index % 2 else "evenrow"
 
             table.insert(
@@ -405,6 +442,7 @@ def sort_tasks(order):
                 ),
                 tags=(tag,)
             )
+        update_task_stats()
 
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
@@ -533,7 +571,7 @@ delete_button.grid(row = 0 , column = 3 , padx = 10)
 # Search Section
 search_frame = CTkFrame(root, fg_color="transparent")
 search_frame.grid(
-    row = 3,
+    row = 4,
     column = 0,
     padx = 20,
     pady = 10,
@@ -605,10 +643,100 @@ complete_button = CTkButton(
 
 complete_button.grid(row=0, column=4, padx=10)
 
+# Task Statistics
+stats_frame = CTkFrame(root, fg_color="transparent")
+stats_frame.grid(
+    row=3,
+    column=0,
+    padx=20,
+    pady=10,
+    sticky="ew"
+)
+
+stats_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
+# Total Tasks Card
+total_card = CTkFrame(stats_frame, fg_color="#172033")
+total_card.grid(row=0, column=0, padx=8, sticky="ew")
+
+CTkLabel(
+    total_card,
+    text="TOTAL TASKS",
+    font=("Arial", 12, "bold"),
+    text_color="#94A3B8"
+).pack(pady=(12, 5))
+
+total_count_label = CTkLabel(
+    total_card,
+    text="0",
+    font=("Arial", 26, "bold"),
+    text_color="#60A5FA"
+)
+total_count_label.pack(pady=(0, 12))
+
+
+# Pending Tasks Card
+pending_card = CTkFrame(stats_frame, fg_color="#172033")
+pending_card.grid(row=0, column=1, padx=8, sticky="ew")
+
+CTkLabel(
+    pending_card,
+    text="PENDING TASKS",
+    font=("Arial", 12, "bold"),
+    text_color="#94A3B8"
+).pack(pady=(12, 5))
+
+pending_count_label = CTkLabel(
+    pending_card,
+    text="0",
+    font=("Arial", 26, "bold"),
+    text_color="#60A5FA"
+)
+pending_count_label.pack(pady=(0, 12))
+
+
+# Completed Tasks Card
+completed_card = CTkFrame(stats_frame, fg_color="#172033")
+completed_card.grid(row=0, column=2, padx=8, sticky="ew")
+
+CTkLabel(
+    completed_card,
+    text="COMPLETED TASKS",
+    font=("Arial", 12, "bold"),
+    text_color="#94A3B8"
+).pack(pady=(12, 5))
+
+completed_count_label = CTkLabel(
+    completed_card,
+    text="0",
+    font=("Arial", 26, "bold"),
+    text_color="#60A5FA"
+)
+completed_count_label.pack(pady=(0, 12))
+
+# Overdue Tasks Card
+overdue_card = CTkFrame(stats_frame, fg_color="#172033")
+overdue_card.grid(row=0, column=3, padx=8, sticky="ew")
+
+CTkLabel(
+    overdue_card,
+    text="OVERDUE TASKS",
+    font=("Arial", 12, "bold"),
+    text_color="#94A3B8"
+).pack(pady=(12, 5))
+
+overdue_count_label = CTkLabel(
+    overdue_card,
+    text="0",
+    font=("Arial", 26, "bold"),
+    text_color="#60A5FA"
+)
+overdue_count_label.pack(pady=(0, 12))
+
 #Task Tabel Section
 table_frame = CTkFrame(root)
 table_frame.grid(
-    row = 4,
+    row = 5,
     column = 0,
     padx = 20,
     pady = 10,
