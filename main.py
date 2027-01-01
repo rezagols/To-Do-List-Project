@@ -10,8 +10,8 @@ set_default_color_theme("blue")
 root = CTk()
 
 root.title("To Do List")
-root.geometry("1000x950")
-root.minsize(900 , 850)
+root.geometry("1100x700")
+root.minsize(1000 , 650)
 
 root.grid_columnconfigure(0, weight=1)
 root.grid_rowconfigure(5, weight=1)
@@ -143,44 +143,6 @@ def update_task_stats():
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
 
-def query():
-    try:
-        with sqlite3.connect("task.database") as database_connect:
-            cursor = database_connect.cursor()
-
-            cursor.execute(
-                """
-                SELECT id, task, task_date, completed, priority
-                FROM task_user
-                ORDER BY id
-                """
-            )
-
-            records = cursor.fetchall()
-
-        table.delete(*table.get_children())
-
-        for index, record in enumerate(records, start=1):
-            row_tag = "oddrow" if index % 2 != 0 else "evenrow"
-
-            table.insert(
-                "",
-                "end",
-                iid=str(record[0]),
-                text=index,
-                values=(
-                    record[1],
-                    record[2],
-                    "Completed" if record[3] == 1 else "Pending",
-                    record[4]
-                ),
-                tags=(row_tag,)
-            )
-        update_task_stats()
-
-    except sqlite3.Error as error:
-        show_error(f"Database error: {error}")
-
 def select_task(event = None):
     selected_item = table.selection()
 
@@ -221,13 +183,10 @@ def select_task(event = None):
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
 
+
 def update_task():
     selected_item = table.selection()
 
-    if priority not in ["High", "Medium", "Low"]:
-        show_error("Invalid priority selected.")
-        return
-    
     if not selected_item:
         show_error("Please select a task first.")
         return
@@ -236,6 +195,10 @@ def update_task():
     task_name = task_entry.get().strip()
     task_date = date_entry.get().strip()
     priority = priority_option.get()
+
+    if priority not in ["High", "Medium", "Low"]:
+        show_error("Invalid priority selected.")
+        return
 
     if not task_name or not task_date:
         show_error("Please fill in all fields.")
@@ -248,6 +211,7 @@ def update_task():
     try:
         with sqlite3.connect("task.database") as database_connect:
             cursor = database_connect.cursor()
+
             cursor.execute(
                 """
                 UPDATE task_user
@@ -258,10 +222,17 @@ def update_task():
             )
 
         sort_tasks(current_sort)
+
+        if table.exists(str(task_id)):
+            table.selection_set(str(task_id))
+            table.focus(str(task_id))
+            table.see(str(task_id))
+
         show_success("Task updated successfully!")
 
     except sqlite3.Error as error:
         show_error(f"Database error: {error}")
+
 
 def toggle_task_status():
     selected_item = table.selection()
@@ -387,8 +358,8 @@ def change_sort_order(choice):
 
 def sort_tasks(order):
     order_options = {
-        "ASC": "task_date ASC",
-        "DESC": "task_date DESC",
+        "ASC": "task_date ASC , id ASC",
+        "DESC": "task_date DESC , id DESC",
         "HIGH": """
             CASE priority
                 WHEN 'High' THEN 1
