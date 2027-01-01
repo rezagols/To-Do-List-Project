@@ -49,9 +49,11 @@ The application helps users organize daily tasks, manage priorities, track compl
    python main.py
    ```
 
+
+
 ## Screenshots
 
-`![To-Do List Application Screenshot](image/README/main.png)`
+![To-Do List Application Screenshot](image/README/main.png)
 
 ## Database
 
